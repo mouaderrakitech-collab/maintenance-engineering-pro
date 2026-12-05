@@ -23,7 +23,7 @@
   let csrfToken = "";
   let config = {};
   let session = {};
-  let backendAvailable = !window.location.hostname.endsWith(".github.io");
+  let backendAvailable = false;
   let selectedId = null;
   let dbPromise;
 
@@ -89,12 +89,15 @@
   }
 
   async function initServerState() {
-    if (!backendAvailable) return;
+    if (window.location.hostname.endsWith(".github.io")) return;
     try {
       config = await api("/api/config");
       csrfToken = (await api("/api/csrf")).token;
       session = await api("/api/session");
+      backendAvailable = true;
       if (config.googleClientId) loadGoogleIdentity(config.googleClientId);
+      renderAuth();
+      showDocumentNotice("Serveur backend connecté.", "hint");
     } catch (error) {
       backendAvailable = false;
       csrfToken = "";
