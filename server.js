@@ -260,6 +260,7 @@ function createApp(options = {}) {
   app.get("/", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
   app.get("/index.html", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
   app.get("/pro6.js", (req, res) => res.sendFile(path.join(ROOT, "pro6.js")));
+  app.get("/favicon.svg", (req, res) => res.sendFile(path.join(ROOT, "favicon.svg")));
 
   app.use((req, res) => res.status(404).json({ error: "Ressource introuvable." }));
   app.use((err, req, res, next) => {

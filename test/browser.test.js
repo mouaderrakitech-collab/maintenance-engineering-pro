@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { chromium } = require("playwright");
 const { createApp } = require("../server");
 
@@ -63,5 +65,50 @@ test("browser document upload, preview, reload, selection and deletion", async (
     await browser.close();
     if (server.closeAllConnections) server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("GitHub Pages keeps documents local and does not call unavailable backend APIs", async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const apiRequests = [];
+  const failedRequests = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.includes("/api/")) apiRequests.push(request.url());
+  });
+  page.on("requestfailed", request => failedRequests.push(request.url()));
+  await page.route("https://mouaderrakitech-collab.github.io/**", async route => {
+    const url = new URL(route.request().url());
+    const file = url.pathname.endsWith("/pro6.js") ? "pro6.js"
+      : url.pathname.endsWith("/favicon.svg") ? "favicon.svg"
+      : url.pathname.endsWith("/maintenance-engineering-pro/") ? "index.html"
+      : null;
+    if (!file) return route.fulfill({ status: 404, body: "" });
+    const contentType = file.endsWith(".js") ? "application/javascript" : file.endsWith(".svg") ? "image/svg+xml" : "text/html";
+    return route.fulfill({ status: 200, contentType, body: fs.readFileSync(path.join(__dirname, "..", file)) });
+  });
+
+  try {
+    await page.goto("https://mouaderrakitech-collab.github.io/maintenance-engineering-pro/");
+    assert.equal(await page.locator('meta[name="mobile-web-app-capable"]').getAttribute("content"), "yes");
+    assert.equal(await page.locator('meta[name="apple-mobile-web-app-capable"]').count(), 0);
+    await page.getByRole("button", { name: "Entrer comme technicien" }).click();
+    await page.getByRole("button", { name: "Documents & Scan" }).click();
+    assert.match(await page.locator("#doc-notice").textContent(), /Mode GitHub Pages/);
+    assert.equal(await page.locator("#chatgpt-api-key").count(), 0);
+
+    await page.locator("#doc-file").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Local maintenance notes")
+    });
+    await page.waitForSelector(".doc-item");
+    await page.getByRole("button", { name: "Analyser avec ChatGPT" }).click();
+    assert.match(await page.locator("#doc-notice").textContent(), /nécessite le serveur backend/);
+    assert.deepEqual(apiRequests, []);
+    assert.deepEqual(failedRequests, []);
+  } finally {
+    await browser.close();
   }
 });

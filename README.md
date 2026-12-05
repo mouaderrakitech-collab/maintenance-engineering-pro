@@ -21,6 +21,8 @@ Open `http://localhost:3000`.
 
 The app remains usable without Google or ChatGPT configuration. Existing maintenance features and local data are not sent to any account service.
 
+GitHub Pages serves only static files and cannot provide the server API used for Google sign-in or OpenAI analysis. On GitHub Pages, documents remain available in local IndexedDB, while account connections and analysis are clearly marked unavailable. Run the Node.js server (or deploy it to a backend host) to enable those integrations.
+
 ## Google Sign-In
 
 1. Create an OAuth 2.0 **Web application** client in Google Cloud Console.

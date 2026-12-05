@@ -23,6 +23,7 @@
   let csrfToken = "";
   let config = {};
   let session = {};
+  let backendAvailable = !window.location.hostname.endsWith(".github.io");
   let selectedId = null;
   let dbPromise;
 
@@ -88,17 +89,24 @@
   }
 
   async function initServerState() {
+    if (!backendAvailable) return;
     try {
       config = await api("/api/config");
       csrfToken = (await api("/api/csrf")).token;
       session = await api("/api/session");
       if (config.googleClientId) loadGoogleIdentity(config.googleClientId);
     } catch (error) {
+      backendAvailable = false;
       csrfToken = "";
+      config = {};
+      session = {};
+      renderAuth();
+      showDocumentNotice("Le serveur nécessaire aux connexions Google et à l’analyse OpenAI est indisponible. Les documents restent stockés localement.", "hint");
     }
   }
 
   function loadGoogleIdentity(clientId) {
+    if (!backendAvailable) return;
     if (window.google?.accounts?.id) {
       renderGoogleButton();
       return;
@@ -118,7 +126,7 @@
   }
 
   function renderGoogleButton() {
-    if (!config.googleClientId || !window.google?.accounts?.id) return;
+    if (!backendAvailable || !config.googleClientId || !window.google?.accounts?.id) return;
     const host = document.getElementById("google-signin");
     if (!host) return;
     host.innerHTML = "";
@@ -139,6 +147,7 @@
   }
 
   async function disconnectGoogle() {
+    if (!backendAvailable) return showDocumentNotice("La connexion Google nécessite le serveur backend.", "error");
     try {
       await api("/api/auth/google/disconnect", { method: "POST" });
       session.google = null;
@@ -149,6 +158,7 @@
   }
 
   async function disconnectChatgpt() {
+    if (!backendAvailable) return showDocumentNotice("La connexion OpenAI nécessite le serveur backend.", "error");
     try {
       await api("/api/auth/chatgpt/disconnect", { method: "POST" });
       session.chatgpt = null;
@@ -159,6 +169,7 @@
   }
 
   async function connectChatgpt() {
+    if (!backendAvailable) return showDocumentNotice("La connexion OpenAI nécessite le serveur backend. Votre clé API n’a pas été envoyée.", "error");
     const input = document.getElementById("chatgpt-api-key");
     const apiKey = input?.value || "";
     if (!apiKey.trim()) return showDocumentNotice("Saisissez une clé API OpenAI appartenant à votre compte API.", "error");
@@ -181,13 +192,17 @@
     const google = document.getElementById("google-auth");
     const chatgpt = document.getElementById("chatgpt-auth");
     if (google) {
-      google.innerHTML = session.google
+      google.innerHTML = !backendAvailable
+        ? `<strong>Connexion Google indisponible</strong><p>Cette version GitHub Pages n’a pas de serveur backend.</p>`
+        : session.google
         ? `<strong>Google connecté</strong><p>${escapeHtml(session.google.name || "")}<br><small>${escapeHtml(session.google.email || "")}</small></p><button onclick="MEPRO.disconnectGoogle()">Déconnecter Google</button>`
         : `<strong>Compte Google</strong><p>Connexion vérifiée côté serveur avec Google Identity Services.</p><div id="google-signin"></div>${config.googleClientId ? "" : '<small>Configuration GOOGLE_CLIENT_ID requise.</small>'}`;
-      if (!session.google) renderGoogleButton();
+      if (backendAvailable && !session.google) renderGoogleButton();
     }
     if (chatgpt) {
-      chatgpt.innerHTML = session.chatgpt
+      chatgpt.innerHTML = !backendAvailable
+        ? `<strong>Analyse OpenAI indisponible</strong><p>La connexion de compte et l’analyse nécessitent le serveur backend. Aucun champ de clé API n’est proposé sur GitHub Pages.</p>`
+        : session.chatgpt
         ? `<strong>ChatGPT connecté</strong><p><small>Connexion enregistrée sur cette session locale.</small></p><button onclick="MEPRO.disconnectChatgpt()">Déconnecter ChatGPT</button>`
         : `<strong>Clé API OpenAI personnelle</strong><p>Une souscription ChatGPT ne fournit pas automatiquement l’accès API. Saisissez ici une clé API créée pour votre propre compte OpenAI/API. Elle reste sur le serveur de cette session, jamais dans les fichiers publics.</p><label>Clé API personnelle<input id="chatgpt-api-key" type="password" autocomplete="off"></label><button onclick="MEPRO.connectChatgpt()">Vérifier et connecter</button>`;
     }
@@ -206,11 +221,21 @@
     if (!(file instanceof Blob)) return;
     if (file.size > 15 * 1024 * 1024) return showDocumentNotice("Fichier supérieur à 15 Mo.", "error");
     try {
-      await api("/api/documents/validate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: file.name, type: file.type, size: file.size })
-      });
+      if (backendAvailable) {
+        await api("/api/documents/validate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: file.name, type: file.type, size: file.size })
+        });
+      } else {
+        const ext = file.name.toLowerCase().split(".").pop();
+        const expected = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", txt: "text/plain", csv: "text/csv", md: "text/markdown", markdown: "text/markdown" }[ext];
+        const supplied = file.type;
+        const accepted = !supplied || supplied === "application/octet-stream" || supplied === expected ||
+          (["md", "markdown"].includes(ext) && supplied === "text/x-markdown") ||
+          (["jpg", "jpeg"].includes(ext) && supplied === "image/pjpeg");
+        if (!expected || !accepted) return showDocumentNotice("Type de fichier non pris en charge.", "error");
+      }
       const doc = { id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, name: file.name, type: effectiveMime(file.name, file.type), size: file.size, blob: file, createdAt: Date.now() };
       await dbPut(doc);
       selectedId = doc.id;
@@ -251,6 +276,7 @@
   }
 
   async function analyzeSelected() {
+    if (!backendAvailable) return showDocumentNotice("L’analyse nécessite le serveur backend. Votre document reste stocké localement.", "error");
     if (!selectedId) return showDocumentNotice("Sélectionnez d’abord un document.", "error");
     const docs = await dbAll();
     const doc = docs.find(item => item.id === selectedId);
@@ -338,6 +364,7 @@
     if (result) result.innerHTML = "";
     renderAuth();
     renderDocumentLibrary();
+    if (!backendAvailable) showDocumentNotice("Mode GitHub Pages : les documents sont stockés localement dans IndexedDB. Les connexions et l’analyse nécessitent le serveur backend.", "hint");
     const drop = document.getElementById("doc-drop");
     const file = document.getElementById("doc-file");
     const camera = document.getElementById("doc-camera");

@@ -104,6 +104,9 @@ test("private implementation and environment files are not statically public", a
       const response = await fetch(`${base}${route}`);
       assert.equal(response.status, 404);
     }
+    const favicon = await fetch(`${base}/favicon.svg`);
+    assert.equal(favicon.status, 200);
+    assert.match(await favicon.text(), /<svg/);
   });
 });
 
