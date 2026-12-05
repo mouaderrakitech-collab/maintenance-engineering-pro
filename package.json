@@ -1,22 +1,35 @@
 {
   "name": "maintenance-engineering-pro",
   "version": "6.1.0",
-  "private": true,
-  "description": "Maintenance Engineering PRO 6.1",
-  "main": "server.js",
+  "description": "Maintenance Engineering PRO 6.1 - Document Management, Google Auth, ChatGPT OAuth, AI Analysis",
+  "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "test": "node --test test/*.test.js",
-    "test:browser": "node --test test/browser.test.js",
-    "check": "node --check server.js && node --check pro6.js && node -e \"const fs=require('fs');const s=fs.readFileSync('index.html','utf8').match(/<script>[\\s\\S]*?<\\/script>/g);if(!s)throw Error('inline script missing');const vm=require('vm');for(const tag of s){const code=tag.replace(/^<script>/,'').replace(/<\\/script>$/,'');new vm.Script(code)}\""
+    "dev": "node server/index.js",
+    "dev:watch": "nodemon server/index.js",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/**/*.test.js",
+    "test:watch": "node --watch --test tests/**/*.test.js",
+    "lint": "eslint src/ server/ tests/",
+    "check": "node --check server/index.js && node --check src/app.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "google-auth-library": "^9.15.1",
-    "helmet": "^8.0.0"
+    "express": "^4.19.2",
+    "google-auth-library": "^9.10.0",
+    "openid-client": "^5.6.5",
+    "uuid": "^10.0.0",
+    "pdf-parse": "^1.1.1",
+    "mammoth": "^1.7.1",
+    "jsonwebtoken": "^9.0.2",
+    "cors": "^2.8.5"
   },
   "devDependencies": {
-    "playwright": "^1.65.2"
+    "vite": "^5.2.0",
+    "nodemon": "^3.1.0",
+    "eslint": "^8.57.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }

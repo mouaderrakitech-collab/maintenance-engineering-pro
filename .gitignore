@@ -1,6 +1,43 @@
-node_modules/
+# Environment files
 .env
 .env.local
-*.zip
+.env.*.local
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Test coverage
+coverage/
+
+# Backup files
+*.backup
+*.bak
+
+# Cache
+.cache/
+.eslintcache
+
+# Uploads and temp
 uploads/
 tmp/
+*.zip

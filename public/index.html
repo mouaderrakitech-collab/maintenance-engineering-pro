@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142235">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Maintenance Engineering PRO 6.1 — Technicien & Stagiaire</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header>
+    <span id="roleLabel">Chargement...</span>
+    <span id="saveStatus" role="status"></span>
+  </header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  
+  <div id="toast-container" style="position:fixed;bottom:20px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:8px"></div>
+
+  <script type="module">
+    import { MaintenanceApp } from '/src/app.js';
+    
+    window.MEP_CONFIG = {
+      googleClientId: '<%= GOOGLE_CLIENT_ID %>',
+      chatgptClientId: '<%= CHATGPT_CLIENT_ID %>',
+      chatgptRedirectUri: '<%= CHATGPT_REDIRECT_URI %>'
+    };
+    
+    (async () => {
+      const app = new MaintenanceApp();
+      window.app = app;
+      
+      await app.initialize();
+      
+      // Handle OAuth callback
+      const urlParams = new URLSearchParams(window.location.search);
+      const sessionToken = urlParams.get('session');
+      const provider = urlParams.get('provider');
+      const authError = urlParams.get('auth_error');
+      
+      if (authError) {
+        app.showError('Erreur authentification : ' + decodeURIComponent(authError));
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (sessionToken && provider === 'chatgpt') {
+        try {
+          const response = await fetch('/api/auth/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: sessionToken })
+          });
+          
+          if (response.ok) {
+            const { user } = await response.json();
+            app.currentUser = user;
+            app.currentRole = user.role;
+            app.saveUserSession();
+            app.render();
+            await app.loadDocuments();
+            app.showSuccess('Connecté avec ChatGPT');
+          }
+        } catch (error) {
+          console.error('Session verification failed:', error);
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    })();
+  </script>
+</body>
+</html>
